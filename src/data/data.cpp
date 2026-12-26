@@ -58,19 +58,19 @@ void loadFromCsv(
             skipped ++ ;
             continue;
         }
-        CVec<double> v = strToVector<double>(line,separator);
+        CVec<TFloat> v = strToVector<TFloat>(line,separator);
         TRow row;
         row.inp.resize( v.size()-outSize-WEIGHT_SIZE );
         std::size_t i=0;
         while( i<v.size()-outSize-WEIGHT_SIZE ) {
-            if( v[i] > std::numeric_limits<TDataInp>::max() ) { throw std::runtime_error( "Invalid input value at row: " + std::to_string(fileRowIdx) ); }
-            if( v[i] < std::numeric_limits<TDataInp>::max() ) { throw std::runtime_error( "Invalid input value at row: " + std::to_string(fileRowIdx) ); }
-            row.inp[i] = static_cast<TDataInp>(v[i]);
+            // if( v[i] > std::numeric_limits<TFloat>::max() ) { throw std::runtime_error( "Invalid input value at row: " + std::to_string(fileRowIdx) ); }
+            // if( v[i] < std::numeric_limits<TFloat>::max() ) { throw std::runtime_error( "Invalid input value at row: " + std::to_string(fileRowIdx) ); }
+            row.inp[i] = static_cast<TFloat>(v[i]);
             i++;
         }
-        if( v[i] > std::numeric_limits<TDataOut>::max() ) { throw std::runtime_error( "Invalid output value at row: " + std::to_string(fileRowIdx) ); }
-        if( v[i] < std::numeric_limits<TDataOut>::max() ) { throw std::runtime_error( "Invalid output value at row: " + std::to_string(fileRowIdx) ); }
-        row.out = static_cast<TDataOut>(v[i]);
+        // if( v[i] > std::numeric_limits<TDataOut>::max() ) { throw std::runtime_error( "Invalid output value at row: " + std::to_string(fileRowIdx) ); }
+        // if( v[i] < std::numeric_limits<TDataOut>::max() ) { throw std::runtime_error( "Invalid output value at row: " + std::to_string(fileRowIdx) ); }
+        row.out = static_cast<TFloat>(v[i]);
 #ifdef IS_WEIGHT
         row.weight = weights[ static_cast<TWeight>(v[++i]) ];
 #endif

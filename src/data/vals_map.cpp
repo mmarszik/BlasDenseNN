@@ -1,28 +1,27 @@
+#include <fstream>
 #include "src/misc/utils.h"
 
 #include "vals_map.h"
 
 namespace Data {
 
-template<typename TIdx, typename TFloat, typename  TBase=double>
-static TUMap<TIdx,TFloat> idxToVal(const TUSet<TBase>& set ) {
+template<typename TIdx, typename TFloat, typename  TBase>
+static TUMap<TIdx,TFloat> getIdxToVal(const TUSet<TBase>& set ) {
     TUMap<TIdx,TFloat> map;
     TIdx i=0;
     for(const auto& v : set) { map[i++] = v; }
     return map;
 }
 
-template<typename TIdx, typename TFloat, typename  TBase=double>
-static TUMap<TFloat,TIdx> valToIdx(const TUSet<TBase>& set ) {
+template<typename TIdx, typename TFloat, typename  TBase>
+static TUMap<TFloat,TIdx> getValToIdx(const TUSet<TBase>& set ) {
     TUMap<TFloat,TIdx> map;
     TIdx i=0;
-    for(const auto& v : set) { map[v] = ++; }
+    for(const auto& v : set) { map[v] = i++; }
     return map;
 }
 
-
-
-ValsMap ValsMap::make(CString &filePath, const char sep, const std::size_t colsSkip=0) {
+ValsMap ValsMap::make(CString &filePath, const char sep, const std::size_t colsSkip) {
     using TBase = float;
     TVec<TUSet<TBase>> sets;
 
@@ -48,7 +47,19 @@ ValsMap ValsMap::make(CString &filePath, const char sep, const std::size_t colsS
     }
 
 
+    TVec< TUMap<TMappedInp, TFloat > > inpToVal;
+    TVec< TUMap<TFloat, TMappedInp > > inpToIdx;
 
+    for( std::size_t i=0 ; i+1<sets.size() ; i++ ) {
+        inpToVal.emplace_back( getIdxToVal<TMappedInp,TFloat,TBase>(sets[i]) );
+        inpToIdx.emplace_back( getValToIdx<TMappedInp,TFloat,TBase>(sets[i]) );
+    }
+    return ValsMap(
+        inpToVal,
+        inpToIdx,
+        getIdxToVal<TMappedOut,TFloat,TBase>(sets.back()),
+        getValToIdx<TMappedOut,TFloat,TBase>(sets.back())
+    );
 }
 
 

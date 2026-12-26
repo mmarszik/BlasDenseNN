@@ -5,8 +5,8 @@
 namespace Data {
 
 struct TRow {
-    TInpVec  inp;   //input
-    TDataOut out;   //target
+    TInpVec    inp;   //input
+    TMappedOut out;   //target
 #ifdef IS_WEIGHT
     TWeight weight; //weight
 #endif

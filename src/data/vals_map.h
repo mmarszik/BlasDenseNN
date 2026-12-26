@@ -10,20 +10,20 @@ namespace Data {
 
 class ValsMap {
 private:
-    const TVec< TUMap<TMappedInp, TFloat > > _inpToVal;
-    const TVec< TUMap<TFloat, TMappedInp > > _inpToIdx;
-    const TUMap<TMappedOut, TFloat > _outToVal;
-    const TUMap<TFloat, TMappedOut > _outToIdx;
+    const TVec< TUMap<TMappedInp, TDataInp > > inpToVal;
+    const TVec< TUMap<TDataInp, TMappedInp > > inpToIdx;
+    const TUMap<TMappedOut, TDataOut> outToVal;
+    const TUMap<TDataOut, TMappedOut > outToIdx;
 
     ValsMap(
-        const TVec< TUMap<TMappedInp, TFloat > >& _inpToVal,
-        const TVec< TUMap<TFloat, TMappedInp > >& _inpToIdx,
-        const TUMap<TMappedOut, TFloat >& _outToVal,
-        const TUMap<TFloat, TMappedOut >& _outToIdx
-    ) : _inpToVal(_inpToVal)
-      , _inpToIdx(_inpToIdx)
-      , _outToVal(_outToVal)
-      , _outToIdx(_outToIdx)
+        const TVec< TUMap<TMappedInp, TDataInp > >& inpToVal,
+        const TVec< TUMap<TDataInp, TMappedInp > >& inpToIdx,
+        const TUMap<TMappedOut, TDataOut >& outToVal,
+        const TUMap<TDataOut, TMappedOut >& outToIdx
+    ) : inpToVal(inpToVal)
+      , inpToIdx(inpToIdx)
+      , outToVal(outToVal)
+      , outToIdx(outToIdx)
     {
     }
 

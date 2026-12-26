@@ -1,7 +1,7 @@
 #include <iostream>
 #include <fstream>
 #include <cassert>
-#include <random>
+#include <algorithm>
 #include "data.h"
 #include "rows_idx.h"
 #include "src/misc/utils.h"
@@ -9,21 +9,51 @@
 
 namespace Data {
 
+void Data::shuffleIdx( TRnd& rnd ) {
+    if( rowIdx.size() != size()  ) {
+        rowIdx.resize( size() );
+        for( TRowIdx i=0 ; i<size() ; i++ ) {
+            rowIdx[i] = i;
+        }
+    }
+    std::shuffle( rowIdx.begin() , rowIdx.end() , rnd );
+}
+
+std::size_t Data::getInpSize() const {
+    return cbegin()->inp.size();
+}
+
+std::size_t Data::getBatchesNumber(const std::size_t batchSize) const {
+    return size() / batchSize + ( size() % batchSize > 0 );
+}
+
+std::size_t Data::getBatch(const std::size_t batchNo, const std::size_t batchSize, TVec<float> &input, TVec<float> &target) const {
+    const std::size_t start = batchNo * batchSize;
+    const std::size_t end   = std::min( start + batchSize , size() );
+    input.clear();
+    target.clear();
+    for( std::size_t i=start ; i<end ; i++ ) {
+        const TRow& row = at(rowIdx[i]);
+        input.insert( input.end() , row.inp.cbegin() , row.inp.cend() );
+        target.emplace_back( row.out ); //TODO: many targets
+    }
+    return end - start;
+}
+
 void loadFromCsv(
-    TData& trainData,
-    TData& validData,
-    TData& testData,
+    Data& trainData,
+    Data& validData,
+    Data& testData,
     const double pTrain,
     const double pValid,
     const double pTest,
-
     CString& filePath,
     const std::size_t rndSeed,
-    const std::size_t maxDup,           //max duplicates
+    const std::size_t lastDup,           //max duplicates
     const std::size_t skipHeader,
     const double pSkip,
     const char separator
-    ) {
+) {
     if( pTrain < 0 || pValid < 0 || pTest < 0 ) {
         throw std::runtime_error("Invalid pTrain < 0 || pValid < 0 || pTest < 0" );
     }
@@ -31,7 +61,7 @@ void loadFromCsv(
         throw std::runtime_error("std::abs( pTrain + pValid + pTest - 1.0 ) == " + std::to_string(std::abs( pTrain + pValid + pTest - 1.0 ) ));
     }
 
-    CVecRIdx rowsIdx = getRowsIdx(filePath,maxDup,rndSeed+4321,pSkip,skipHeader,1,separator);
+    CVecRIdx rowsIdx = getRowsIdx(filePath,lastDup,rndSeed+4321,pSkip,skipHeader,1,separator);
 
     trainData.clear();
     validData.clear();
@@ -58,27 +88,27 @@ void loadFromCsv(
             skipped ++ ;
             continue;
         }
-        CVec<TFloat> v = strToVector<TFloat>(line,separator);
+        CVec<double> tmpVec = strToVector<double>(line,separator);
         TRow row;
-        row.inp.resize( v.size()-outSize-WEIGHT_SIZE );
+        row.inp.resize( tmpVec.size()-outSize-WEIGHT_SIZE );
         std::size_t i=0;
-        while( i<v.size()-outSize-WEIGHT_SIZE ) {
-            // if( v[i] > std::numeric_limits<TFloat>::max() ) { throw std::runtime_error( "Invalid input value at row: " + std::to_string(fileRowIdx) ); }
-            // if( v[i] < std::numeric_limits<TFloat>::max() ) { throw std::runtime_error( "Invalid input value at row: " + std::to_string(fileRowIdx) ); }
-            row.inp[i] = static_cast<TFloat>(v[i]);
+        while( i<tmpVec.size()-outSize-WEIGHT_SIZE ) {
+            if( tmpVec[i] > std::numeric_limits<TDataInp>::max() ) { throw std::runtime_error( "Invalid input value at row: " + std::to_string(fileRowIdx) ); }
+            if( tmpVec[i] < std::numeric_limits<TDataInp>::lowest() ) { throw std::runtime_error( "Invalid input value at row: " + std::to_string(fileRowIdx) ); }
+            row.inp[i] = static_cast<TDataInp>(tmpVec[i]);
             i++;
         }
-        // if( v[i] > std::numeric_limits<TDataOut>::max() ) { throw std::runtime_error( "Invalid output value at row: " + std::to_string(fileRowIdx) ); }
-        // if( v[i] < std::numeric_limits<TDataOut>::max() ) { throw std::runtime_error( "Invalid output value at row: " + std::to_string(fileRowIdx) ); }
-        row.out = static_cast<TFloat>(v[i]);
+        if( tmpVec[i] > std::numeric_limits<TDataOut>::max() ) { throw std::runtime_error( "Invalid output value at row: " + std::to_string(fileRowIdx) ); }
+        if( tmpVec[i] < std::numeric_limits<TDataOut>::lowest() ) { throw std::runtime_error( "Invalid output value at row: " + std::to_string(fileRowIdx) ); }
+        row.out = static_cast<TDataOut>(tmpVec[i]);
 #ifdef IS_WEIGHT
         row.weight = weights[ static_cast<TWeight>(v[++i]) ];
 #endif
 
-        if( colsNum != 0 && colsNum != v.size() ) {
+        if( colsNum != 0 && colsNum != tmpVec.size() ) {
             throw std::runtime_error("Invalid columns number at row::" + std::to_string(fileRowIdx) );
         }
-        colsNum = v.size();
+        colsNum = tmpVec.size();
 
         const double r = d(rnd);
         if( r < pTrain ) {

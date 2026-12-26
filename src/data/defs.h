@@ -19,9 +19,10 @@ namespace Data {
 #endif
 
 
-using TFloat = float;
-using CFloat = const TFloat;
+using TDataInp = short;
+using TDataOut = float;
 
+//TODO: indexes of values
 using TMappedInp  = std::uint8_t;
 using TMappedOut  = std::uint16_t;
 

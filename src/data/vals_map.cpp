@@ -5,17 +5,17 @@
 
 namespace Data {
 
-template<typename TIdx, typename TFloat, typename  TBase>
-static TUMap<TIdx,TFloat> getIdxToVal(const TUSet<TBase>& set ) {
-    TUMap<TIdx,TFloat> map;
+template<typename TIdx, typename TValue, typename  TBase>
+static TUMap<TIdx,TValue> getIdxToVal(const TUSet<TBase>& set ) {
+    TUMap<TIdx,TValue> map;
     TIdx i=0;
     for(const auto& v : set) { map[i++] = v; }
     return map;
 }
 
-template<typename TIdx, typename TFloat, typename  TBase>
-static TUMap<TFloat,TIdx> getValToIdx(const TUSet<TBase>& set ) {
-    TUMap<TFloat,TIdx> map;
+template<typename TIdx, typename TValue, typename  TBase>
+static TUMap<TValue,TIdx> getValToIdx(const TUSet<TBase>& set ) {
+    TUMap<TValue,TIdx> map;
     TIdx i=0;
     for(const auto& v : set) { map[v] = i++; }
     return map;
@@ -47,18 +47,18 @@ ValsMap ValsMap::make(CString &filePath, const char sep, const std::size_t colsS
     }
 
 
-    TVec< TUMap<TMappedInp, TFloat > > inpToVal;
-    TVec< TUMap<TFloat, TMappedInp > > inpToIdx;
+    TVec< TUMap<TMappedInp, TDataInp > > inpToVal;
+    TVec< TUMap<TDataInp, TMappedInp > > inpToIdx;
 
     for( std::size_t i=0 ; i+1<sets.size() ; i++ ) {
-        inpToVal.emplace_back( getIdxToVal<TMappedInp,TFloat,TBase>(sets[i]) );
-        inpToIdx.emplace_back( getValToIdx<TMappedInp,TFloat,TBase>(sets[i]) );
+        inpToVal.emplace_back( getIdxToVal<TMappedInp,TDataInp,TBase>(sets[i]) );
+        inpToIdx.emplace_back( getValToIdx<TMappedInp,TDataInp,TBase>(sets[i]) );
     }
     return ValsMap(
         inpToVal,
         inpToIdx,
-        getIdxToVal<TMappedOut,TFloat,TBase>(sets.back()),
-        getValToIdx<TMappedOut,TFloat,TBase>(sets.back())
+        getIdxToVal<TMappedOut,TDataOut,TBase>(sets.back()),
+        getValToIdx<TMappedOut,TDataOut,TBase>(sets.back())
     );
 }
 

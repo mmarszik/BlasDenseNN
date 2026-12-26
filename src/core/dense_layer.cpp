@@ -17,18 +17,22 @@ static void GEMM(CBLAS_TRANSPOSE TA, CBLAS_TRANSPOSE TB, CSize M, CSize N, CSize
     cblas_sgemm(CblasRowMajor, TA, TB, M, N, K, 1.0f, A, lda, B, ldb, beta, C, N);
 }
 
-DenseLayer::DenseLayer(CSize inpSize, CSize outSize, CSize maxBatchSize, CSize maxThreads, const ACT_F act, CSize layerNo)
+DenseLayer::DenseLayer(CSize inpSize, CSize outSize, CSize uBatchSize, CSize batchChunks, const ACT_F act, CSize layerNo)
     : inpSize(inpSize)
     , outSize(outSize)
     , weights(aalloc(inpSize * outSize))
     , bias(aalloc(outSize))
+    , mW(aalloc(inpSize * outSize))
+    , vW(aalloc(inpSize * outSize))
+    , mB(aalloc(outSize))
+    , vB(aalloc(outSize))
     , actF(act)
     , layerNo(layerNo)
 {
-    for (TSize i = 0; i < maxThreads; i++) {
+    for (TSize i = 0; i < batchChunks; i++) {
         lastInput.emplace_back(nullptr);
-        buffer.emplace_back(aalloc(outSize * maxBatchSize));
-        dX.emplace_back(aalloc(inpSize * maxBatchSize));
+        buffer.emplace_back(aalloc(outSize * uBatchSize));
+        dX.emplace_back(aalloc(inpSize * uBatchSize));
         gradsW.emplace_back(aalloc(inpSize * outSize));
         gradsB.emplace_back(aalloc(outSize));
     }
@@ -38,6 +42,10 @@ DenseLayer::DenseLayer(CSize inpSize, CSize outSize, CSize maxBatchSize, CSize m
 DenseLayer::~DenseLayer() {
     afree(weights);
     afree(bias);
+    afree(mW);
+    afree(vW);
+    afree(mB);
+    afree(vB);
     for (TSize i = 0; i < lastInput.size(); i++) {
         afree(buffer[i]);
         afree(dX[i]);
@@ -46,20 +54,20 @@ DenseLayer::~DenseLayer() {
     }
 }
 
-CFloat *DenseLayer::forward(CFloat * const input, CSize batchSize, CSize threadNum) {
-    lastInput[threadNum] = input;
-    TFloat *const buf = this->buffer[threadNum];
-
-    GEMM(CblasNoTrans, CblasNoTrans, batchSize, outSize, inpSize, input, weights, buf, 0.0f);
-
-    for (TSize i = 0; i < batchSize; i++) {
+CFloat *DenseLayer::forward(CFloat * const input, CSize uBatchSize, CSize chunk) {
+    lastInput[chunk] = input;
+    TFloat *const buf = this->buffer[chunk];
+    
+    GEMM(CblasNoTrans, CblasNoTrans, uBatchSize, outSize, inpSize, input, weights, buf, 0.0f);
+    
+    for (TSize i = 0; i < uBatchSize; i++) {
 #pragma omp simd
         for (TSize j = 0; j < outSize; j++) {
             buf[i * outSize + j] += bias[j];
         }
     }
-
-    const TSize total = batchSize * outSize;
+    
+    const TSize total = uBatchSize * outSize;
     if (actF == ACT_F::LRELU) {
 #pragma omp simd
         for (TSize i = 0; i < total; i++) {
@@ -77,15 +85,15 @@ CFloat *DenseLayer::forward(CFloat * const input, CSize batchSize, CSize threadN
     return buf;
 }
 
-CFloat *DenseLayer::backward(CFloat *dY, CSize batchSize, CSize threadNum) {
-    TFloat *const buf = this->buffer[threadNum];
-    TFloat *const gB = this->gradsB[threadNum];
-    TFloat *const gW = this->gradsW[threadNum];
-    CFloat *const xIn = this->lastInput[threadNum];
-    TFloat *const dxOut = this->dX[threadNum];
+CFloat *DenseLayer::backward(CFloat *dY, CSize uBatchSize, CSize chunk) {
+    TFloat *const buf = this->buffer[chunk];
+    TFloat *const gB = this->gradsB[chunk];
+    TFloat *const gW = this->gradsW[chunk];
+    CFloat *const xIn = this->lastInput[chunk];
+    TFloat *const dxOut = this->dX[chunk];
 
     CFloat *dZ = buf;
-    const TSize total = batchSize * outSize;
+    const TSize total = uBatchSize * outSize;
 
     // 1. Pochodna funkcji aktywacji
     if (actF == ACT_F::LRELU) {
@@ -105,10 +113,10 @@ CFloat *DenseLayer::backward(CFloat *dY, CSize batchSize, CSize threadNum) {
     }
 
     // 2. dW += last_X^T * dZ
-    GEMM(CblasTrans, CblasNoTrans, inpSize, outSize, batchSize, xIn, dZ, gW, 1.0f);
+    GEMM(CblasTrans, CblasNoTrans, inpSize, outSize, uBatchSize, xIn, dZ, gW, 1.0f);
 
     // 3. db += sum_b(dZ)
-    for (TSize b = 0; b < batchSize; ++b) {
+    for (TSize b = 0; b < uBatchSize; ++b) {
         CFloat *const row = dZ + b * outSize;
 #pragma omp simd
         for (TSize o = 0; o < outSize; ++o) {
@@ -118,7 +126,7 @@ CFloat *DenseLayer::backward(CFloat *dY, CSize batchSize, CSize threadNum) {
 
     // 4. dX = dZ * W^T
     if (layerNo > 0) {
-        GEMM(CblasNoTrans, CblasTrans, batchSize, inpSize, outSize, dZ, weights, dxOut, 0.0f);
+        GEMM(CblasNoTrans, CblasTrans, uBatchSize, inpSize, outSize, dZ, weights, dxOut, 0.0f);
     }
 
     return dxOut;
@@ -131,13 +139,30 @@ void DenseLayer::zeroGrads() {
     }
 }
 
-void DenseLayer::uniformRnd( TRnd& rnd, CFloat min, CFloat max, const bool zeroBiases) {
-    std::uniform_real_distribution d(min,max);
-    for( TSize i=0 ; i<inpSize*outSize ; i++ ) {
-        weights[i] = d(rnd);
+void DenseLayer::sumGrads() {
+    CSize zeroChunk = 0;
+    for (TSize i = 1; i < gradsW.size(); i++) {
+        for(TSize j=0 ; j<inpSize * outSize ; j++ ) {
+            gradsW[zeroChunk][j] += gradsW[i][j];
+        }
+        for(TSize j=0 ; j<outSize ; j++ ) {
+            gradsB[zeroChunk][j] += gradsB[i][j];
+        }
     }
-    for( TSize i=0 ; i<outSize ; i++ ) {
-        bias[i] = zeroBiases ? 0 : d(rnd);
+}
+
+void DenseLayer::uniformRnd( TRnd& rnd, CFloat min, CFloat max, CFloat minB, CFloat maxB) {
+    {
+        std::uniform_real_distribution d(min,max);
+        for( TSize i=0 ; i<inpSize*outSize ; i++ ) {
+            weights[i] = d(rnd);
+        }
+    }
+    {
+        std::uniform_real_distribution d(minB,maxB);
+        for( TSize i=0 ; i<outSize ; i++ ) {
+            bias[i] = d(rnd);
+        }
     }
 }
 
@@ -211,9 +236,9 @@ void DenseLayer::printGradient() const {
     }
     std::printf("\n");
 
-    CSize zeroThread = 0;
+    CSize chunkZero = 0;
     const char sep = ' ';
-    TFloat *gW = &gradsW[zeroThread][0];
+    TFloat *gW = &gradsW[chunkZero][0];
 
     // Wiersze wag (wejścia -> neurony)
     for (TSize i = 0; i < inpSize; ++i) {
@@ -225,7 +250,7 @@ void DenseLayer::printGradient() const {
     }
 
 
-    TFloat *gB = &gradsB[zeroThread][0];
+    TFloat *gB = &gradsB[chunkZero][0];
     // Wiersz biasów (po jednym dla każdego neuronu w kolumnie)
     std::printf("Bias        ");
     for (TSize o = 0; o < outSize; ++o) {
@@ -235,64 +260,46 @@ void DenseLayer::printGradient() const {
 }
 
 
-/*
-void DenseLayer::applyGrads(CSize totalBatchSize, TFloat lr, TFloat beta1, TFloat beta2, TFloat eps) {
-    const TSize numThreads = gradsW.size();
-    const TSize wCount = inpSize * outSize;
 
-    // 1. Zsumuj gradienty ze wszystkich wątków do bufora wątku 0
-    TFloat *const totalGradW = gradsW[0];
-    TFloat *const totalGradB = gradsB[0];
-
-    for (TSize t = 1; t < numThreads; ++t) {
-        CFloat *const gW = gradsW[t];
-#pragma omp simd
-        for (TSize i = 0; i < wCount; ++i) {
-            totalGradW[i] += gW[i];
-        }
-
-        CFloat *const gB = gradsB[t];
-#pragma omp simd
-        for (TSize i = 0; i < outSize; ++i) {
-            totalGradB[i] += gB[i];
-        }
-    }
-
-
-    static TSize adamStep = 0;
+void DenseLayer::adamStep(
+    CSize stepNo,
+    CSize batchesNumber,
+    CFloat lr,
+    CFloat beta1,
+    CFloat beta2,
+    CFloat eps
+) {
+    sumGrads();
 
     // 2. Aktualizacja wag i biasów algorytmem Adam
-    adamStep++;
-    const TFloat invBatch = 1.0f / static_cast<TFloat>(totalBatchSize);
-    const TFloat corr1 = 1.0f - std::pow(beta1, static_cast<TFloat>(adamStep));
-    const TFloat corr2 = 1.0f - std::pow(beta2, static_cast<TFloat>(adamStep));
+    CFloat invBatch = 1.0f / static_cast<TFloat>(batchesNumber);
+    CFloat corr1 = 1.0f - std::pow(beta1, static_cast<TFloat>(stepNo));
+    CFloat corr2 = 1.0f - std::pow(beta2, static_cast<TFloat>(stepNo));
 
-#pragma omp simd
-    for (TSize i = 0; i < wCount; ++i) {
-        const TFloat g = totalGradW[i] * invBatch;
+    CFloat *const gW = &gradsW[0][0];
+
+    for (TSize i = 0; i < inpSize*outSize; ++i) {
+        CFloat g = gW[i] * invBatch;
         mW[i] = beta1 * mW[i] + (1.0f - beta1) * g;
         vW[i] = beta2 * vW[i] + (1.0f - beta2) * g * g;
-
-        const TFloat mHat = mW[i] / corr1;
-        const TFloat vHat = vW[i] / corr2;
+        CFloat mHat = mW[i] / corr1;
+        CFloat vHat = vW[i] / corr2;
         weights[i] -= lr * mHat / (std::sqrt(vHat) + eps);
     }
 
-#pragma omp simd
+    CFloat *const gB = &gradsB[0][0];
+
     for (TSize i = 0; i < outSize; ++i) {
-        const TFloat g = totalGradB[i] * invBatch;
+        CFloat g = gB[i] * invBatch;
         mB[i] = beta1 * mB[i] + (1.0f - beta1) * g;
         vB[i] = beta2 * vB[i] + (1.0f - beta2) * g * g;
-
-        const TFloat mHat = mB[i] / corr1;
-        const TFloat vHat = vB[i] / corr2;
+        CFloat mHat = mB[i] / corr1;
+        CFloat vHat = vB[i] / corr2;
         bias[i] -= lr * mHat / (std::sqrt(vHat) + eps);
     }
 
-    // 3. Wyzeruj gradienty przed kolejnym krokiem
-    zeroGrads();
 }
-*/
+
 
 /*
 void DenseLayer::runGradientCheck() {

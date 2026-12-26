@@ -11,23 +11,23 @@ public:
     TString inpPath; //model definition
     TString outPath; //path to saving model
 
-    TString dataPath;
+    double pTrain  = 0.90;
+    double pValid  = 0.05;
+    double pTest   = 0.05;
+
+    TString dataPath = "/home/m/.local/share/SoftwareMariuszMarszalkowski/MxDotsAndBoxes/input_enn_32A_5x5";
     TString validPath;
     TString testPath;
-    int dataRndSeed = 0;
-    double learnSize = 0.80; //Split data on the learn, valid, test
-    double validSize = 0.05; //Split data on the learn, valid, test
-    double testSize  = 0.05; //Split data on the learn, valid, test
+    std::size_t dataRndSeed = 0;
 
-    double tesint  = 0.10; //Split data on the learn and test
     double pSkip = 0.0f;
     int lastDup = 1;   //use only last duplication of input.
 
-    int rndSeed     = 0;
+    std::size_t rndSeed     = 0;
 
     int maxTime   = 9999;
     int maxEpochs = 9999;
-    double pBack   = 0.4;
+    int batchSize = 2;
 
     double lossFunc = 2.0f;
     std::size_t skipHeader = 0;

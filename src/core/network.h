@@ -7,24 +7,43 @@ namespace BDNN {
 class Network {
 private:
     std::vector<DenseLayer*> layers;
-    CSize maxBatchSize;
-    CSize maxThreads;
+    CSize maxBatchSize; //micro batch size
+    CSize batchChunks;
     CSize inpSize;
+    CSize outSize = 1;
     const ACT_F actF;
 
 public:
     Network(
         const std::vector<TSize>& lSizes,
         CSize maxBatchSize,
-        CSize maxThreads,
+        CSize batchChunks,
         const ACT_F actF
     );
     ~Network();
 
-    void uniformRnd( CSize rndSeed, CFloat min, CFloat max, const bool zeroBiases);
+    void uniformRnd(const std::size_t rndSeed, CFloat min, CFloat max, CFloat minB, CFloat maxB);
     TFloat forwardOne( CFloat* input );
-    void backwardOne( CFloat* dY );
+    TFloat forwardBatch( CFloat input[], CSize batchSize, CFloat target[], TFloat dY[] );
+
+    void backwardOne(CFloat dY[] );
+    void backwardBatch( CFloat* dY, CSize batchSize );
+
     void gradientOne( CFloat* inputOut );
+
+    void gradientBatch( CFloat* inp, CFloat* out, CSize batchSize );
+
+    TFloat adamStep(
+        CFloat* input,
+        CFloat* targets,
+        CSize batchSize,
+        CSize stepNo,
+        CSize batchesNumber,
+        CFloat lr = 0.001f,
+        CFloat beta1 = 0.9f,
+        CFloat beta2 = 0.999f,
+        CFloat eps = 1e-8f
+    );
 
     void print() const;
     void printGradient() const;

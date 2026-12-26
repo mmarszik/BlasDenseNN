@@ -16,17 +16,49 @@ int main(const int argc, const char *argv[]) {
 
     //BDNN::DenseLayer::runGradientCheck();
 
-    Network net( {2,2,1} , 128 , 64 , ACT_F::LRELU  );
+    Data::Data trainData,validData,testData;
+    Data::loadFromCsv( trainData, validData, testData,
+        args.pTrain,
+        args.pValid,
+        args.pTest,
+        args.dataPath,
+        args.dataRndSeed,
+        args.lastDup,           //max duplicates
+        args.skipHeader,
+        args.pSkip,
+        args.csvSep
+    );
 
-    net.uniformRnd( 2 , -0.1 , +0.1 , false );
-    net.print();
+    Network net( {trainData.getInpSize(),2,1} , 128 , 64 , ACT_F::LRELU  );
+    net.uniformRnd( 2 , -0.1 , +0.1 , -0.1 , 0.1 );
 
-    std::vector<TFloat> inpOut = {4, 2, 5};
-    CFloat out = net.forwardOne( &inpOut[0] );
-    std::cerr << out << std::endl;
+    TVec<TFloat> input,target;
 
-    net.gradientOne( &inpOut[0] );
-    net.printGradient();
+    TRnd rnd( args.dataRndSeed+1 );
+
+    const std::size_t batchesNumber = trainData.getBatchesNumber( args.batchSize );
+    std::size_t adamStep = 0;
+    for( std::size_t epoch=0 ; epoch<10 ; epoch++ ) {
+        trainData.shuffleIdx(rnd);
+        TFloat mse = 0;
+        for( std::size_t batchNo=0 ; batchNo<batchesNumber ; batchNo++ ) {
+            const std::size_t batchSize = trainData.getBatch( batchNo , args.batchSize, input, target );
+            mse += net.adamStep( input.data(), target.data(),batchSize,++adamStep,batchesNumber);
+        }
+        mse /= trainData.size();
+        std::cerr << "MSE:" << mse << std::endl;
+    }
+
+
+
+
+    // net.uniformRnd( 2 , -0.1 , +0.1 , 0.0 , 0.0 );
+    // net.print();
+    // std::vector<TFloat> inpOut = {4, 2, 5};
+    // CFloat out = net.forwardOne( &inpOut[0] );
+    // std::cerr << out << std::endl;
+    // net.gradientOne( &inpOut[0] );
+    // net.printGradient();
 
 
     return 0;

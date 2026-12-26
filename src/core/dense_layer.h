@@ -12,6 +12,7 @@ public:
     CSize inpSize, outSize;
     TFloat *const weights;
     TFloat *const bias;
+    TFloat *mW, *vW, *mB, *vB;
     const ACT_F actF;
     CSize layerNo;
 
@@ -22,38 +23,40 @@ public:
     std::vector<TFloat*> gradsB;    // [outSize] gradienty biasów per wątek
     std::vector<TFloat*> dX;        // [maxBatchSize x inpSize] gradient do poprzedniej warstwy
 
+
 public:
     DenseLayer(
         CSize inpSize,
         CSize outSize,
-        CSize maxBatchSize,
-        CSize maxThreads,
+        CSize uBatchSize,
+        CSize batchChunks,
         const ACT_F act,
         CSize layerNo
     );
 
     ~DenseLayer();
 
-    CFloat *forward(CFloat* const input, CSize batchSize, CSize threadNum);
-    CFloat *backward(CFloat *dY, CSize batchSize, CSize threadNum);
+    CFloat *forward(CFloat* const input, CSize uBatchSize, CSize chunk);
+    CFloat *backward(CFloat *dY, CSize uBatchSize, CSize chunk);
     void zeroGrads();
+    void sumGrads();
 
-    void uniformRnd( TRnd& rnd, CFloat min, CFloat max, const bool zeroBiases);
+    void uniformRnd(TRnd& rnd, CFloat min, CFloat max, CFloat minB, CFloat maxB);
 
     void printParams() const;
     void printGradient() const;
 
-
-/*
-    void applyGrads(
-        CSize totalBatchSize,
-        TFloat lr = 0.001f,
-        TFloat beta1 = 0.9f,
-        TFloat beta2 = 0.999f,
-        TFloat eps = 1e-8f
+    void adamStep(
+        CSize stepNo,
+        CSize batchesNumber,
+        CFloat lr = 0.001f,
+        CFloat beta1 = 0.9f,
+        CFloat beta2 = 0.999f,
+        CFloat eps = 1e-8f
     );
-    static void runGradientCheck();
-*/
+
+    //static void runGradientCheck();
+
 
 };
 

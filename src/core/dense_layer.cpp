@@ -104,7 +104,7 @@ CFloat *DenseLayer::backward(CFloat *dY, CSize batchSize, CSize threadNum) {
         assert(false);
     }
 
-    // 2. dW += last_X^T * dZ (beta = 1.0f akumuluje gradienty aż do zeroGrads)
+    // 2. dW += last_X^T * dZ
     GEMM(CblasTrans, CblasNoTrans, inpSize, outSize, batchSize, xIn, dZ, gW, 1.0f);
 
     // 3. db += sum_b(dZ)

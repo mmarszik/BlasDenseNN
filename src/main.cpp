@@ -1,14 +1,18 @@
 #include <iostream>
 #include <vector>
 
-#include "aalloc.h"
-#include "sand_box.h"
-#include "network.h"
+#include "core/aalloc.h"
+#include "core/network.h"
+#include "args/args.h"
 
+#include "data/data.h"
+
+//#include "sand_box.h"
 
 using namespace BDNN;
 
-int main() {
+int main(const int argc, const char *argv[]) {
+    const Args args = Args::parse(argc,argv);
 
     //BDNN::DenseLayer::runGradientCheck();
 

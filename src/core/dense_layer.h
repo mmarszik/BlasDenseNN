@@ -1,7 +1,7 @@
 #include <vector>
 
 #include "defs.h"
-#include "rnd.h"
+#include "src/misc/rnd.h"
 
 
 namespace BDNN {

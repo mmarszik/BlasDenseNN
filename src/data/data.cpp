@@ -34,7 +34,9 @@ std::size_t Data::getBatch(const std::size_t batchNo, const std::size_t batchSiz
     target.clear();
     for( std::size_t i=start ; i<end ; i++ ) {
         const TRow& row = at(rowIdx[i]);
-        input.insert( input.end() , row.inp.cbegin() , row.inp.cend() );
+        for( auto v : row.inp ) {
+            input.emplace_back( static_cast<float>(v) );
+        }
         target.emplace_back( row.out ); //TODO: many targets
     }
     return end - start;

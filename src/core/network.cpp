@@ -42,8 +42,13 @@ TFloat Network::forwardOne( CFloat* input ) {
 }
 
 TFloat Network::forwardBatch( CFloat input[], CSize batchSize, CFloat target[], TFloat dY[] ) {
-    TFloat MSE = 0;
-    //pragma opm parallel
+    static TVec<TFloat> VMSE;
+    VMSE.clear();
+    for( TSize i=0 ; i<batchChunks ; i++ ) {
+        VMSE.emplace_back( 0 );
+    }
+
+    #pragma omp parallel for  schedule(dynamic,1)
     for( TSize chunk=0 ; chunk<batchChunks ; chunk++ ) {
         CSize startBatch = batchSize * (chunk+0) / batchChunks;
         CSize endBatch   = std::min( batchSize * (chunk+1) / batchChunks , batchSize );
@@ -53,11 +58,16 @@ TFloat Network::forwardBatch( CFloat input[], CSize batchSize, CFloat target[], 
         for( DenseLayer *l : layers ) {
             tmp = l->forward( tmp , uBatchSize , chunk );
         }
-        for( TSize i=startBatch*outSize ; i<endBatch*outSize ; i++ ) {
-            CFloat _dY = tmp[i] - target[i];
-            dY[i] = _dY;
-            MSE += _dY*_dY;
+        for( TSize i=0 ; i<uBatchSize*outSize ; i++ ) {
+            CFloat _dY = tmp[i] - target[i+startBatch*outSize];
+            dY[i+startBatch*outSize] = _dY;
+            VMSE[chunk] += _dY * _dY;
         }
+    }
+
+    TFloat MSE = 0;
+    for( CFloat v : VMSE ) {
+        MSE += v ;
     }
     return 0.5 * MSE;
 }
@@ -69,7 +79,7 @@ void Network::backwardOne( CFloat dY[] ) {
 }
 
 void Network::backwardBatch( CFloat* dY, CSize batchSize ) {
-    //pragma opm parallel
+    #pragma omp parallel for  schedule(dynamic,1)
     for( TSize chunk=0 ; chunk<batchChunks ; chunk++ ) {
         CSize startBatch = batchSize * (chunk+0) / batchChunks;
         CSize endBatch   = std::min( batchSize * (chunk+1) / batchChunks , batchSize );
@@ -77,8 +87,14 @@ void Network::backwardBatch( CFloat* dY, CSize batchSize ) {
         assert( uBatchSize <= maxBatchSize );
         CFloat *tmp = dY + outSize * startBatch;
         for( TSize i=layers.size() ; i-- ; ) {
-            tmp = layers[i]->backward( tmp , uBatchSize , i );
+            tmp = layers[i]->backward( tmp , uBatchSize , chunk );
         }
+    }
+}
+
+void Network::resetAdam() {
+    for( DenseLayer *l : layers) {
+        l->resetAdam();
     }
 }
 

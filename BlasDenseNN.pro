@@ -3,6 +3,9 @@ CONFIG += console c++20
 CONFIG -= app_bundle
 CONFIG -= qt
 
+QMAKE_CXXFLAGS += -fopenmp
+LIBS += -fopenmp
+
 SOURCES += \
         src/args/args.cpp \
         src/core/aalloc.cpp \

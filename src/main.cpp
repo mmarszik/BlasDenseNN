@@ -1,3 +1,7 @@
+#include <omp.h>
+#include <cblas.h>
+
+#include <ctime>
 #include <iostream>
 #include <vector>
 
@@ -11,7 +15,50 @@
 
 using namespace BDNN;
 
+/*
 int main(const int argc, const char *argv[]) {
+
+    Network net( {3,1} , 128 , 64 , ACT_F::LRELU  );
+    net.uniformRnd( 2 , -0.1 , +0.1 , -0.1 , +0.1 );
+    net.print();
+
+    std::vector<TFloat> inp = {
+        1, 1, 1,
+        2, 2, 2,
+        3, 3, 3,
+    };
+    std::vector<TFloat> target = {
+        1,
+        2,
+        3,
+    };
+    std::vector<TFloat> dY = {
+        0,
+        0,
+        0,
+    };
+
+
+    CFloat mse = net.forwardBatch( &inp[0], 3, &target[0], &dY[0] );
+
+    for( std::size_t i=0 ; i<3 ; i++ ) {
+        std::cerr << dY[i] << ",";
+    }
+    std::cerr << std::endl;
+
+    std::cerr << mse << std::endl;
+
+    // net.gradientOne( &inpOut[0] );
+    // net.printGradient();
+
+    return 0;
+}
+*/
+
+
+int main(const int argc, const char *argv[]) {
+    openblas_set_num_threads(1);
+
     const Args args = Args::parse(argc,argv);
 
     //BDNN::DenseLayer::runGradientCheck();
@@ -29,38 +76,36 @@ int main(const int argc, const char *argv[]) {
         args.csvSep
     );
 
-    Network net( {trainData.getInpSize(),2,1} , 128 , 64 , ACT_F::LRELU  );
-    net.uniformRnd( 2 , -0.1 , +0.1 , -0.1 , 0.1 );
+    Network net( {trainData.getInpSize(),72,64,56,48,40,40,1} , 4096 , 8 , ACT_F::LRELU  );
+    net.uniformRnd( 2 , -0.5 , +0.5 , -0.5 , 0.5 );
 
     TVec<TFloat> input,target;
 
     TRnd rnd( args.dataRndSeed+1 );
 
+    net.resetAdam();
+
+    const std::time_t start = std::time(nullptr);
     const std::size_t batchesNumber = trainData.getBatchesNumber( args.batchSize );
+    std::cerr << "batchesNumber:" << batchesNumber << std::endl;
     std::size_t adamStep = 0;
     for( std::size_t epoch=0 ; epoch<10 ; epoch++ ) {
         trainData.shuffleIdx(rnd);
         TFloat mse = 0;
         for( std::size_t batchNo=0 ; batchNo<batchesNumber ; batchNo++ ) {
             const std::size_t batchSize = trainData.getBatch( batchNo , args.batchSize, input, target );
-            mse += net.adamStep( input.data(), target.data(),batchSize,++adamStep,batchesNumber);
+            mse += net.adamStep( input.data(), target.data(),batchSize,++adamStep,batchesNumber,args.lrnRate,args.beta1,args.beta2);
         }
         mse /= trainData.size();
-        std::cerr << "MSE:" << mse << std::endl;
+        std::cerr << epoch << "] MSE:" << mse << "; time:" << (std::time(nullptr) - start) << "s" << std::endl;
     }
 
 
 
 
-    // net.uniformRnd( 2 , -0.1 , +0.1 , 0.0 , 0.0 );
-    // net.print();
-    // std::vector<TFloat> inpOut = {4, 2, 5};
-    // CFloat out = net.forwardOne( &inpOut[0] );
-    // std::cerr << out << std::endl;
-    // net.gradientOne( &inpOut[0] );
-    // net.printGradient();
 
 
     return 0;
 }
+
 

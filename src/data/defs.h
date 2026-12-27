@@ -23,8 +23,11 @@ using TDataInp = short;
 using TDataOut = float;
 
 //TODO: indexes of values
-using TMappedInp  = std::uint8_t;
-using TMappedOut  = std::uint16_t;
+// using TMappedInp  = std::uint8_t;
+// using TMappedOut  = std::uint16_t;
+
+using TMappedInp  = std::int16_t;
+using TMappedOut  = std::int32_t;
 
 using TWeight   = float;
 using CWeight   = const TWeight;

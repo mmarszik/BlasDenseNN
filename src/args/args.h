@@ -11,23 +11,23 @@ public:
     TString inpPath; //model definition
     TString outPath; //path to saving model
 
-    double pTrain  = 0.90;
-    double pValid  = 0.05;
-    double pTest   = 0.05;
+    double pTrain  = 1.00;
+    double pValid  = 0.00;
+    double pTest   = 0.00;
 
-    TString dataPath = "/home/m/.local/share/SoftwareMariuszMarszalkowski/MxDotsAndBoxes/input_enn_32A_5x5";
+    TString dataPath = "/home/m/Pobrane/input_enn_22A_5x5.tail2m";
     TString validPath;
     TString testPath;
-    std::size_t dataRndSeed = 0;
+    std::size_t dataRndSeed = 1;
 
     double pSkip = 0.0f;
     int lastDup = 1;   //use only last duplication of input.
 
-    std::size_t rndSeed     = 0;
+    std::size_t rndSeed     = 1;
 
     int maxTime   = 9999;
     int maxEpochs = 9999;
-    int batchSize = 2;
+    int batchSize = 4096;
 
     double lossFunc = 2.0f;
     std::size_t skipHeader = 0;
@@ -35,6 +35,10 @@ public:
     char csvSep = ',';
 
     bool force = false;
+
+    double lrnRate = 0.001;
+    double beta1   = 0.9;
+    double beta2   = 0.999;
 
 
 

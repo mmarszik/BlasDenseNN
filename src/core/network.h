@@ -6,11 +6,12 @@ namespace BDNN {
 
 class Network {
 private:
+    static constexpr TSize outSize = 1;
+
     std::vector<DenseLayer*> layers;
     CSize maxBatchSize; //micro batch size
     CSize batchChunks;
     CSize inpSize;
-    CSize outSize = 1;
     const ACT_F actF;
 
 public:
@@ -44,6 +45,7 @@ public:
         CFloat beta2 = 0.999f,
         CFloat eps = 1e-8f
     );
+    void resetAdam();
 
     void print() const;
     void printGradient() const;

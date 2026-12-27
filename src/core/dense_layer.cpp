@@ -36,7 +36,6 @@ DenseLayer::DenseLayer(CSize inpSize, CSize outSize, CSize uBatchSize, CSize bat
         gradsW.emplace_back(aalloc(inpSize * outSize));
         gradsB.emplace_back(aalloc(outSize));
     }
-    zeroGrads();
 }
 
 DenseLayer::~DenseLayer() {
@@ -97,12 +96,10 @@ CFloat *DenseLayer::backward(CFloat *dY, CSize uBatchSize, CSize chunk) {
 
     // 1. Pochodna funkcji aktywacji
     if (actF == ACT_F::LRELU) {
-#pragma omp simd
         for (TSize i = 0; i < total; i++) {
             buf[i] = (buf[i] > 0 ? 1.0f : NEGATIVE_SLOP) * dY[i];
         }
     } else if (actF == ACT_F::RELU) {
-#pragma omp simd
         for (TSize i = 0; i < total; i++) {
             buf[i] = (buf[i] > 0) ? dY[i] : 0.0f;
         }
@@ -260,6 +257,14 @@ void DenseLayer::printGradient() const {
 }
 
 
+void DenseLayer::resetAdam() {
+    for(TSize i = 0; i < inpSize*outSize; ++i) {
+        mW[i] = vW[i] = 0;
+    }
+    for(TSize i = 0; i < outSize; ++i) {
+        mB[i] = vB[i] = 0;
+    }
+}
 
 void DenseLayer::adamStep(
     CSize stepNo,
@@ -275,6 +280,10 @@ void DenseLayer::adamStep(
     CFloat invBatch = 1.0f / static_cast<TFloat>(batchesNumber);
     CFloat corr1 = 1.0f - std::pow(beta1, static_cast<TFloat>(stepNo));
     CFloat corr2 = 1.0f - std::pow(beta2, static_cast<TFloat>(stepNo));
+
+    //CFloat invBatch = 1.0;
+    //CFloat corr1 = 1.0;
+    //CFloat corr2 = 1.0;
 
     CFloat *const gW = &gradsW[0][0];
 

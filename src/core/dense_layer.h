@@ -55,6 +55,8 @@ public:
         CFloat eps = 1e-8f
     );
 
+    void resetAdam();
+
     //static void runGradientCheck();
 
 
